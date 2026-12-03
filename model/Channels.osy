@@ -29,6 +29,7 @@ public interface INotificationChannel {
   /// ⚠ The channel is handed the notification, not its words, and is asked as the system. A channel that carries the
   ///   sentence or the record's title off the app must say them AS ITS RECIPIENT would read them; the kit's own Web Push
   ///   carries neither — the browser fetches them, signed in as its person.
+  [Effects(Effect.Sends)]
   void Send(Principal person, Notification n, string idempotencyKey);
 
   // ── added with defaults: an adapter that omits them keeps compiling ──
