@@ -35,8 +35,8 @@
 // ⚑ THE APP SAYS ONE THING — who has a bell, and preferences:
 //     policy ReceivesNotifications => IsAgent;
 package Osysharp.Notifications {
-  version "2.0.0";
-  minPlatform "0.28.0";
+  version "2.1.0";
+  minPlatform "0.28.1";
   summary     "telling a person something needs them — a bell with a live count and a list (read and unread, mark all read), a push to their phone or browser at once (Web Push, VAPID) and a daily mail digest of what they have not seen or a mention mailed at once (their own choices, in their own language), delivered durably after the commit, deduplicated while unread, and never about a record the recipient may not read under their own security.";
   model "model/**/*.osy";
   layout "Osysharp.Notifications" members;
@@ -46,7 +46,7 @@ package Osysharp.Notifications {
   // Delivery and the hourly sweep are workflows.
   use Osysharp.Workflow;
   // What is mailed goes through the app's mail, in the frame its other mail has.
-  use Osysharp.Mail@0;
+  use Osysharp.Mail@1;
   use Osysharp.EmailTemplates@0;
   // The daily digest goes out in the team's morning — on the app's clock.
   use Osysharp.TimeZone@1;

@@ -104,7 +104,7 @@ public entity Notification {
     var people = App.Setting<NotificationsSetup>().People;
     var mail = digest ? people.DigestMail(person, items) : people.MentionMail(person, items[0]);
     var key = (digest ? "notifications-digest-" : "notifications-mention-") + person.Id.ToString() + "-" + items[0].Id.ToString();
-    SendMail(new MailMessage { To = [person.Email], Subject = mail.Subject, Html = mail.Html, Text = mail.Text }, key);
+    OutgoingMail.Send(new MailMessage { To = [person.Email], Subject = mail.Subject, Html = mail.Html, Text = mail.Text }, key);
     var now = DateTime.UtcNow;
     foreach (var n in items) { n.MailedAt = now; }
   }
