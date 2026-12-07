@@ -1,0 +1,101 @@
+namespace Osysharp.Notifications;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+/// The signed-in person's own notifications: their lines, how many are unread, opening one and marking them read. Each is
+/// read as that person, so one about a record they may no longer read is not among them.
+public static class MyNotifications {
+  /// How many unread notifications the reader has.
+  public static int UnreadCount() {
+    var me = Session.CurrentUser;
+    if (me == null) { return 0; }
+    return Notification.Count(n => n.Recipient == me && n.Visible && n.ReadAt == null);
+  }
+
+  /// The reader's latest notifications, said in their language — what the bell's list fetches as it opens (one read for
+  /// all of them). Each record is read again AS THE READER: one they may no longer read leaves the bell now (`Readable`
+  /// false), so a record they lost access to is not even named. The records are read together, one read per kind of
+  /// record, however many notifications name them.
+  public static List<NotificationLine> Lines(int take = 40) {
+    var me = Session.CurrentUser;
+    if (me == null) { return []; }
+    NotificationPreferences.RememberLanguage();
+    var mine = Notification.Where(n => n.Recipient == me && n.Visible).OrderByDescending(n => n.At).Take(take).ToList();
+    List<NotificationLine> said = [];
+    foreach (var n in mine) {
+      said.Add(n.Line());
+    }
+    UnitOfWork.Commit();
+    return said;
+  }
+
+  /// One notification's line — for a row that arrived after the list opened.
+  internal static NotificationLine? LineOf(Guid id) {
+    var me = Session.CurrentUser;
+    if (me == null) { return null; }
+    var n = Notification.FirstOrDefault(x => x.Id == id && x.Recipient == me);
+    if (n == null) { return null; }
+    var line = n.Line();
+    UnitOfWork.Commit();
+    return line;
+  }
+
+  /// Mark one of the reader's notifications read, and answer where it opens ("" for nowhere).
+  public static string Open(Guid id) {
+    var me = Session.CurrentUser;
+    if (me == null) { return ""; }
+    var n = Notification.FirstOrDefault(x => x.Id == id && x.Recipient == me);
+    if (n == null) { return ""; }
+    n.MarkAsRead();
+    // Read as the reader: a record they may no longer read has nowhere to open.
+    var about = n.About;
+    var link = about == null ? "" : Records.Link(about);
+    UnitOfWork.Commit();
+    return link;
+  }
+
+  /// Mark one of the reader's notifications read, or unread again.
+  public static void MarkRead(Guid id, bool read = true) {
+    var me = Session.CurrentUser;
+    if (me == null) { return; }
+    var n = Notification.FirstOrDefault(x => x.Id == id && x.Recipient == me);
+    if (n == null) { return; }
+    if (read) { n.MarkAsRead(); }
+    else if (n.Visible && n.ReadAt != null) {
+      // Unread again — unless another about the same thing arrived meanwhile, which already holds its place.
+      if (!Notification.Any(x => x.Recipient == me && x.OpenKey == n.Key && x.Id != n.Id)) {
+        n.ReadAt = null;
+        n.OpenKey = n.Key;
+      }
+    }
+    UnitOfWork.Commit();
+  }
+
+  /// Mark every notification the reader has read. Answers how many there were.
+  public static int MarkAllRead() {
+    var me = Session.CurrentUser;
+    if (me == null) { return 0; }
+    var unread = Notification.Where(n => n.Recipient == me && n.Visible && n.ReadAt == null).ToList();
+    foreach (var n in unread) { n.MarkAsRead(); }
+    UnitOfWork.Commit();
+    return unread.Count;
+  }
+
+  /// The reader's unread notifications, newest first, said in their language — what a service worker shows when a push
+  /// wakes it. Read as the reader, like the bell: one about a record they may no longer read is not among them.
+  public static List<NotificationLine> UnreadLines(int take = 5) {
+    var me = Session.CurrentUser;
+    if (me == null) { return []; }
+    NotificationPreferences.RememberLanguage();
+    var unread = Notification.Where(n => n.Recipient == me && n.Visible && n.ReadAt == null).OrderByDescending(n => n.At)
+      .Take(take).ToList();
+    List<NotificationLine> said = [];
+    foreach (var n in unread) {
+      var line = n.Line();
+      if (line.Readable) { said.Add(line); }
+    }
+    UnitOfWork.Commit();
+    return said;
+  }
+}

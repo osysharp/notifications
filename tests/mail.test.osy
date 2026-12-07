@@ -91,7 +91,7 @@ void a_digest_is_written_in_the_language_its_reader_reads_the_app_in() {
   // Bo reads his bell in Swedish — the bell remembers it.
   runas (Bo) {
     Session.SetLanguage("sv");
-    MyNotificationLines();
+    MyNotifications.Lines();
   }
   runas (Ada) { AskForARead(DraftNamed("Spring issue"), PersonAt("bo@studio.test")); }
   runas (Ada) { AskForARead(DraftNamed("Spring issue"), PersonAt("cy@studio.test")); }
@@ -119,10 +119,10 @@ void a_mention_is_mailed_at_once_only_while_it_is_still_unread() {
   Assert.Equal("Cy Holm mentioned you in Studio", mail[0].Subject);
 
   // Read in the app before the wait is over: no mail.
-  runas (Bo) { MarkAllNotificationsRead(); }
+  runas (Bo) { MyNotifications.MarkAllRead(); }
   runas (Ada) { MentionInAComment(DraftNamed("Spring issue"), PersonAt("bo@studio.test")); }
   Background.Settle();
-  runas (Bo) { MarkAllNotificationsRead(); }
+  runas (Bo) { MyNotifications.MarkAllRead(); }
   TestClock.Advance(TimeSpan.FromMinutes(6));
   Background.Settle();
   Assert.Equal(1, MailTo("bo@studio.test").Count);
@@ -140,7 +140,7 @@ void nothing_is_mailed_to_somebody_who_chose_to_read_them_in_the_app() {
   TestClock.Set(new DateTime(2030, 3, 5, 7, 0, 0));
   Background.Settle();
   Assert.Equal(0, MailTo("bo@studio.test").Count);
-  runas (Bo) { Assert.Equal(1, UnreadNotifications()); }
+  runas (Bo) { Assert.Equal(1, MyNotifications.UnreadCount()); }
 }
 
 [Test(Studio)]
@@ -149,7 +149,7 @@ void a_read_notification_is_deleted_after_a_month_and_an_unread_one_after_half_a
   runas (Ada) { AskForARead(DraftNamed("Spring issue"), PersonAt("bo@studio.test")); }
   runas (Ada) { AskForARead(DraftNamed("Spring issue"), PersonAt("cy@studio.test")); }
   Background.Settle();
-  runas (Bo) { MarkAllNotificationsRead(); }
+  runas (Bo) { MyNotifications.MarkAllRead(); }
   TestClock.Advance(TimeSpan.FromDays(31));
   Background.Settle();
   runas (Bo) { Assert.Equal(0, Notification.Count()); }

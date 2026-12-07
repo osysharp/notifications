@@ -1,0 +1,27 @@
+namespace Osysharp.Notifications;
+
+//
+// A person's browser (a phone's too, added to its home screen) subscribes with the app's public VAPID key and hands the
+// app its subscription — `PushSubscription.Subscribe(endpoint, p256dh, auth)`. From then on each notification that reaches their
+// bell is pushed to every browser they subscribed, if their own settings say so (`NotificationPreferences.Push`).
+//
+//     app.Notifications = new NotificationsSetup { AppName = "Harbour", Channels = [
+//       new WebPushChannel { PublicKey = "BKyBWg3t…", PrivateKey = Secret.VapidKey, Subject = "mailto:ops@harbour.example" } ] };
+//
+// ⚑ THE PUSH SAYS NOTHING. It carries no payload — no sentence, no title, no record — only that something is waiting:
+//   the browser's service worker asks the app for the person's unread lines (`MyNotifications.UnreadLines`), signed in as
+//   them, so what is shown is read under their own rules at the moment it is shown, and nothing about a record ever
+//   passes through Google's, Mozilla's or Apple's push service. Its `Topic` is the notification's key, so a push still
+//   waiting at the service is replaced by the next about the same thing rather than queued beside it.
+//
+// ⚑ THE ENDPOINT IS A CREDENTIAL — whoever holds it can wake that browser — so it is sealed with the app's own key
+//   (`Crypto.Encrypt`), and only its hash is compared. A push service that says it is gone (404, 410) drops it.
+//
+// The contract a browser keeps is the reference page on notification channels and Web Push (`osy docs ui-notifications-web-push`).
+
+/// What a person wants pushed to their devices. ⚠ Appended, never inserted: an enum is stored by position.
+public enum NotificationPush {
+  [Label("Everything, as it happens")] Everything,
+  [Label("Only when somebody mentions me")] Mentions,
+  [Label("Nothing")] Off,
+}

@@ -1,0 +1,45 @@
+namespace Osysharp.Notifications;
+
+using Osysharp.Ui;
+
+// THE BELL — the count of what the reader has not read, beside their name, and the list behind it.
+//
+// ⚑ THE COUNT IS LIVE, THE WORDS ARE THE READER'S. The number and each row's read state follow the reader's own rows as
+//   they change (a colleague's mention lands; another tab marks it read). What each row SAYS is fetched from the server
+//   in one read as the list opens, in the reader's language, and a row that arrives while it is open fetches its own.
+//
+// ⚑ A ROW IS THE WAY TO THE THING. Pressing it marks it read and opens where it happened; the list closes behind it.
+
+/// The bell, for the shell's actions: `slot actions { NotificationBell(); }`. It shows how many notifications the reader
+/// has not read, and opens the list — a panel under the bell, or on a phone a sheet from the bottom edge.
+/// `settingsAt`: where the reader's own preferences are ("" to leave the link out). `compact`: the list opens as a
+/// sheet from the bottom edge; left out, the bell asks the layout — the width of the bar it sits in, not of the
+/// buttons beside it — and opens a sheet when that is narrower than a tablet.
+/// In a test: `Ui.Click("Notifications")` (its name carries the count — "Notifications, 2 new").
+[Composable]
+public component NotificationBell(string settingsAt = "/settings/notifications", bool? compact = null) {
+  live var me = Session.CurrentUser;
+  live var meId = me == null ? Guid.Empty : me.Id;
+  live var unread = Notification.Count(n => n.Recipient.Id == meId && n.Visible && n.ReadAt == null);
+  bool open = false;
+  action Toggle() { open = !open; }
+  action Close() { open = false; }
+  render {
+    Box(position: Position.Relative) {
+      ShellCountButton("Notifications", unread, onPress: Toggle) { Icon(Icons.Bell, size: 18); }
+      if (open) {
+        if (!(compact ?? !Layout.AtLeast(Tablet))) {
+          Backdrop(Close);
+          Box(position: Position.Absolute, top: "100%", right: "0", mt: 2, z: ZIndex.Popover,
+              w: "min(400px, calc(100vw - 32px))", bg: Colors.Elevated, color: Colors.OnSurface, rounded: Radius.Lg,
+              shadow: Shadow.Floating, transformOrigin: "top right", animation: KitMenuGrow, overflow: Overflow.Hidden,
+              role: UiRole.Dialog, label: "Your notifications") {
+            NotificationList(settingsAt, Close);
+          }
+        } else {
+          ShellSheet("", onDismiss: Close) { NotificationList(settingsAt, Close); }
+        }
+      }
+    }
+  }
+}

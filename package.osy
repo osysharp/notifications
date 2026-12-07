@@ -12,8 +12,8 @@
 //       public override string Sentence() { return $"{Ticket.Customer.DisplayName} wrote again."; }   // said when READ
 //     }
 // and the app tells people with one call, from anywhere — a page, a function, a workflow body, an `[On]` handler:
-//     Notify(person, new CustomerWrote { Ticket = t });
-//     [On] void TellReviewers(ArticleSentForReview e) { NotifyAll(reviewers, e); }   // a kit's event, as it is
+//     Notifier.Notify(person, new CustomerWrote { Ticket = t });
+//     [On] void TellReviewers(ArticleSentForReview e) { Notifier.NotifyAll(reviewers, e); }   // a kit's event, as it is
 //
 // ⚑ NOBODY IS TOLD ABOUT WHAT THEY MAY NOT READ. Delivery asks `Records.MayRead(recipient, about)` — the recipient's
 //   OWN rules — after the caller's commit; the bell reads the record as its reader, and a mail asks again for all of a
@@ -35,10 +35,11 @@
 // ⚑ THE APP SAYS ONE THING — who has a bell, and preferences:
 //     policy ReceivesNotifications => IsAgent;
 package Osysharp.Notifications {
-  version "1.5.0";
+  version "2.0.0";
   minPlatform "0.28.0";
   summary     "telling a person something needs them — a bell with a live count and a list (read and unread, mark all read), a push to their phone or browser at once (Web Push, VAPID) and a daily mail digest of what they have not seen or a mention mailed at once (their own choices, in their own language), delivered durably after the commit, deduplicated while unread, and never about a record the recipient may not read under their own security.";
   model "model/**/*.osy";
+  layout "Osysharp.Notifications" members;
   // The personal data its own fields hold (`[Classification(Personal.X)]`): what happened, which can name people.
   personal Content;
   use Osysharp.Identity@0;
@@ -48,11 +49,11 @@ package Osysharp.Notifications {
   use Osysharp.Mail@0;
   use Osysharp.EmailTemplates@0;
   // The daily digest goes out in the team's morning — on the app's clock.
-  use Osysharp.TimeZone@0;
+  use Osysharp.TimeZone@1;
   // The bell, the list and the preferences page — themed by the app.
   use Osysharp.Ui;
   // Web Push posts to the push service each browser names (Google's, Mozilla's, Apple's…): the app grants the ones it
-  // reaches — `use Osysharp.Notifications@1 { egress "fcm.googleapis.com"; egress "*.push.apple.com"; … }`. An app that
+  // reaches — `use Osysharp.Notifications@2 { egress "fcm.googleapis.com"; egress "*.push.apple.com"; … }`. An app that
   // grants none, and names no channel, reaches nothing.
   use Osysharp.Http;
   egress consumer;

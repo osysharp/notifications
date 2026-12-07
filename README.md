@@ -11,7 +11,7 @@ tells an approver that a purchase waits for them, or a privacy officer that a re
 ticket is.
 
 ```osy
-use Osysharp.Notifications@1;
+use Osysharp.Notifications@2;
 
 policy ReceivesNotifications => IsAgent;                        // who has a bell
 partial entity Notification { security { allow create when IsAgent; } }   // who may tell from their own request
@@ -26,9 +26,9 @@ public sealed class CustomerWrote {
 [Title($"#{Number} · {Title}")] entity Ticket { … }                       // what a ticket is called
 [Route("/w/{view}/t/{number}")] [Opens(Ticket, view = "mine")] component TicketPage(…) { … }   // where it opens
 
-Notify(rahul, new CustomerWrote { Ticket = ticket });           // about the record the event is about
-[On] void TellReviewers(ArticleSentForReview e) { NotifyAll(reviewers, e); }   // a kit's event, told as it is
-Mention(rahul, ticket, by: Session.CurrentUser);                // a mention is the kit's own
+Notifier.Notify(rahul, new CustomerWrote { Ticket = ticket });           // about the record the event is about
+[On] void TellReviewers(ArticleSentForReview e) { Notifier.NotifyAll(reviewers, e); }   // a kit's event, told as it is
+Notifier.Mention(rahul, ticket, by: Session.CurrentUser);                // a mention is the kit's own
 NotificationBell();                                             // in the shell's actions
 ```
 
@@ -51,16 +51,16 @@ NotificationBell();                                             // in the shell'
 ## Web Push
 
 ```osy
-use Osysharp.Notifications@1 { egress "fcm.googleapis.com"; egress "updates.push.services.mozilla.com";
+use Osysharp.Notifications@2 { egress "fcm.googleapis.com"; egress "updates.push.services.mozilla.com";
                                egress "*.push.apple.com"; }                // the push services browsers name
 app.Secrets = [ new Secret("VapidKey") ];                                   // the VAPID private key, PEM
 app.Notifications = new NotificationsSetup { AppName = "Harbour", Channels = [
   new WebPushChannel { PublicKey = "BKyBWg3t…", PrivateKey = Secret.VapidKey, Subject = "mailto:ops@harbour.example" } ] };
 ```
 
-The page offers "notify me on this device" when `PushPublicKey()` is not empty, subscribes the browser with it and hands
-the subscription to `SubscribeToPush(endpoint, p256dh, auth)`; the app's service worker, woken by a push, shows
-`UnreadNotificationLines()` — asked as its person, so what appears is read under their own rules. The push itself says
+The page offers "notify me on this device" when `PushSubscription.PublicKey()` is not empty, subscribes the browser with it and hands
+the subscription to `PushSubscription.Subscribe(endpoint, p256dh, auth)`; the app's service worker, woken by a push, shows
+`MyNotifications.UnreadLines()` — asked as its person, so what appears is read under their own rules. The push itself says
 nothing about any record. The wire format, the browser's half and making a key pair: `osy docs ui-notifications-web-push`.
 
 ## Screens
@@ -91,11 +91,11 @@ using NotificationsKitTests;
 void a_request_for_a_read_reaches_the_bell_once_it_is_delivered() {
   runas (Ada) { AskForARead(DraftNamed("Spring issue"), PersonAt("bo@studio.test")); }
   // Written, not yet delivered: nothing in Bo's bell.
-  runas (Bo) { Assert.Equal(0, UnreadNotifications()); }
+  runas (Bo) { Assert.Equal(0, MyNotifications.UnreadCount()); }
   Background.Settle();
   runas (Bo) {
-    Assert.Equal(1, UnreadNotifications());
-    var line = MyNotificationLines().Single();
+    Assert.Equal(1, MyNotifications.UnreadCount());
+    var line = MyNotifications.Lines().Single();
     Assert.Equal("Ada Lindqvist asked you to read a draft.", line.Sentence);
     Assert.Equal("“Spring issue”", line.Title);
     Assert.Equal("Ada Lindqvist", line.By);
@@ -155,7 +155,7 @@ using NotificationsKitTests;
 [Test(Studio)]
 void a_browser_its_push_service_says_is_gone_is_dropped() {
   Http.Post.Stub((url, body, headers) => new HttpResponse { StatusCode = 410, Body = "" });
-  runas (Bo) { SubscribeToPush(BoPhone); }
+  runas (Bo) { PushSubscription.Subscribe(BoPhone); }
   runas (Ada) { AskForARead(DraftNamed("Spring issue"), PersonAt("bo@studio.test")); }
   Background.Settle();
   runas (Bo) {

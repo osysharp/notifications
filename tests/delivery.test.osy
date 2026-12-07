@@ -7,11 +7,11 @@ using NotificationsKitTests;
 void a_request_for_a_read_reaches_the_bell_once_it_is_delivered() {
   runas (Ada) { AskForARead(DraftNamed("Spring issue"), PersonAt("bo@studio.test")); }
   // Written, not yet delivered: nothing in Bo's bell.
-  runas (Bo) { Assert.Equal(0, UnreadNotifications()); }
+  runas (Bo) { Assert.Equal(0, MyNotifications.UnreadCount()); }
   Background.Settle();
   runas (Bo) {
-    Assert.Equal(1, UnreadNotifications());
-    var line = MyNotificationLines().Single();
+    Assert.Equal(1, MyNotifications.UnreadCount());
+    var line = MyNotifications.Lines().Single();
     Assert.Equal("Ada Lindqvist asked you to read a draft.", line.Sentence);
     Assert.Equal("“Spring issue”", line.Title);
     Assert.Equal("Ada Lindqvist", line.By);
@@ -29,8 +29,8 @@ void a_notification_about_a_record_the_recipient_may_not_read_is_never_shown() {
   }
   Background.Settle();
   runas (Bo) {
-    Assert.Equal(1, UnreadNotifications());
-    var lines = MyNotificationLines();
+    Assert.Equal(1, MyNotifications.UnreadCount());
+    var lines = MyNotifications.Lines();
     Assert.Equal(1, lines.Count);
     Assert.Equal("“Spring issue”", lines[0].Title);
     Assert.False(lines.Any(l => l.Title.Contains("Salary")));
@@ -43,7 +43,7 @@ void a_notification_about_a_record_the_recipient_may_not_read_is_never_shown() {
   }
   runas (Cy) { AskForARead(DraftNamed("Pay review"), PersonAt("ada@studio.test")); }
   Background.Settle();
-  runas (Ada) { Assert.Equal("“Pay review”", MyNotificationLines().Single().Title); }
+  runas (Ada) { Assert.Equal("“Pay review”", MyNotifications.Lines().Single().Title); }
 }
 
 // …and the read-time half: access lost after it was delivered takes it out of the bell, unnamed.
@@ -57,11 +57,11 @@ void a_notification_leaves_the_bell_when_its_reader_can_no_longer_read_the_recor
     UnitOfWork.Commit();
   }
   runas (Bo) {
-    var line = MyNotificationLines().Single();
+    var line = MyNotifications.Lines().Single();
     Assert.False(line.Readable);
     Assert.Equal("", line.Title);
-    Assert.Equal(0, UnreadNotifications());
-    Assert.Empty(MyNotificationLines());
+    Assert.Equal(0, MyNotifications.UnreadCount());
+    Assert.Empty(MyNotifications.Lines());
   }
 }
 
@@ -74,16 +74,16 @@ void a_second_notification_about_the_same_thing_joins_the_unread_one() {
   runas (Bo) {
     var n = Notification.Single();
     Assert.Equal(2, n.Times);
-    Assert.Equal("Cy Holm asked you to read a draft.", MyNotificationLines().Single().Sentence);
-    Assert.Equal(1, UnreadNotifications());
+    Assert.Equal("Cy Holm asked you to read a draft.", MyNotifications.Lines().Single().Sentence);
+    Assert.Equal(1, MyNotifications.UnreadCount());
     // Once read, the next one about it is new again.
-    MarkNotificationRead(n.Id);
+    MyNotifications.MarkRead(n.Id);
   }
   runas (Ada) { AskForARead(DraftNamed("Spring issue"), PersonAt("bo@studio.test")); }
   Background.Settle();
   runas (Bo) {
     Assert.Equal(2, Notification.Count());
-    Assert.Equal(1, UnreadNotifications());
+    Assert.Equal(1, MyNotifications.UnreadCount());
   }
 }
 
@@ -99,12 +99,12 @@ void nobody_is_told_what_they_did_themselves() {
 [Test(Studio)]
 void the_record_says_its_own_title_and_page_and_an_event_with_no_words_its_label() {
   runas (Ada) {
-    Notify(PersonAt("bo@studio.test"), new MemoFiled { Draft = DraftNamed("Spring issue") });
+    Notifier.Notify(PersonAt("bo@studio.test"), new MemoFiled { Draft = DraftNamed("Spring issue") });
     UnitOfWork.Commit();
   }
   Background.Settle();
   runas (Bo) {
-    var line = MyNotificationLines().Single();
+    var line = MyNotifications.Lines().Single();
     Assert.Equal("Memo filed", line.Sentence);
     Assert.Equal("“Spring issue”", line.Title);
     Assert.Equal("/drafts/" + DraftNamed("Spring issue").Id.ToString(), line.Link);
@@ -120,7 +120,7 @@ void the_event_is_kept_by_its_class_and_said_when_read() {
     var n = Notification.Single();
     Assert.Equal("NotificationsKitTests.ReadAsked", n.Kind);
     Assert.True(n.About is Draft);
-    Assert.Equal("Ada Lindqvist asked you to read a draft.", SaidOf(n));
+    Assert.Equal("Ada Lindqvist asked you to read a draft.", n.Sentence());
   }
 }
 
@@ -131,7 +131,7 @@ void a_sentence_is_said_in_the_readers_language() {
   Background.Settle();
   runas (Bo) {
     Session.SetLanguage("sv");
-    Assert.Equal("Ada Lindqvist bad dig läsa ett utkast.", MyNotificationLines().Single().Sentence);
+    Assert.Equal("Ada Lindqvist bad dig läsa ett utkast.", MyNotifications.Lines().Single().Sentence);
   }
 }
 
@@ -157,8 +157,8 @@ void nobody_reads_or_writes_another_persons_notifications() {
   runas (Cy) {
     Assert.Equal(0, Notification.Count());
     // Marking somebody else's read does nothing — it is not theirs to find.
-    MarkNotificationRead(id);
-    Assert.Equal("", OpenNotification(id));
+    MyNotifications.MarkRead(id);
+    Assert.Equal("", MyNotifications.Open(id));
     // A page may ask to tell somebody (the app grants it), but not put one straight in their bell, nor put somebody
     // else's name on it.
     var bo = PersonAt("bo@studio.test");
@@ -169,7 +169,7 @@ void nobody_reads_or_writes_another_persons_notifications() {
     Assert.Denied(() => new Notification { Recipient = bo, About = draft, Kind = "ReadAsked", Key = "y",
                                            By = ada, At = DateTime.UtcNow });
   }
-  runas (Bo) { Assert.Equal(1, UnreadNotifications()); }
+  runas (Bo) { Assert.Equal(1, MyNotifications.UnreadCount()); }
 }
 
 [Test(Studio)]
@@ -178,17 +178,17 @@ void opening_one_marks_it_read_and_answers_where_it_opens_and_mark_all_read_clea
   runas (Cy) { MentionInAComment(DraftNamed("Spring issue"), PersonAt("bo@studio.test")); }
   Background.Settle();
   runas (Bo) {
-    Assert.Equal(2, UnreadNotifications());
+    Assert.Equal(2, MyNotifications.UnreadCount());
     var mention = Notification.Single(n => n.Mention);
-    Assert.True(OpenNotification(mention.Id).StartsWith("/drafts/"));
-    Assert.Equal(1, UnreadNotifications());
+    Assert.True(MyNotifications.Open(mention.Id).StartsWith("/drafts/"));
+    Assert.Equal(1, MyNotifications.UnreadCount());
     // Unread again, and then everything read at once.
-    MarkNotificationRead(mention.Id, read: false);
-    Assert.Equal(2, UnreadNotifications());
-    Assert.Equal(2, MarkAllNotificationsRead());
-    Assert.Equal(0, UnreadNotifications());
+    MyNotifications.MarkRead(mention.Id, read: false);
+    Assert.Equal(2, MyNotifications.UnreadCount());
+    Assert.Equal(2, MyNotifications.MarkAllRead());
+    Assert.Equal(0, MyNotifications.UnreadCount());
     // Read ones stay in the list.
-    Assert.Equal(2, MyNotificationLines().Count);
+    Assert.Equal(2, MyNotifications.Lines().Count);
   }
 }
 

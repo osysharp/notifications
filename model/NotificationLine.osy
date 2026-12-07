@@ -1,0 +1,16 @@
+namespace Osysharp.Notifications;
+
+/// One notification as the bell shows it — said in the reader's language.
+public class NotificationLine {
+  public Guid Id;
+  /// "Ines mentioned you."
+  public string Sentence = "";
+  /// "#1042 · Refund not received" — the record as it is now.
+  public string Title = "";
+  /// Where it opens.
+  public string Link = "";
+  /// Who did it, for the avatar — "" for nobody.
+  public string By = "";
+  /// False: the reader may no longer read what it is about — it has left their bell.
+  public bool Readable = true;
+}

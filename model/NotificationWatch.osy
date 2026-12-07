@@ -1,0 +1,41 @@
+namespace Osysharp.Notifications;
+
+/// The one row the sweep runs on — made by the first delivery. Nobody writes it but the kit; whoever has a bell may see
+/// that the sweep runs.
+public entity NotificationWatch {
+  NotificationWatchState State;
+  security {
+    allow read when ReceivesNotifications;
+    deny create;
+    deny update;
+    deny delete;
+  }
+
+  /// One sweep at `now`: the digests that are due, then the purge. Each person's digest is its own try — one mail that
+  /// cannot be written does not keep the others from going.
+  internal static void Sweep(DateTime now) {
+    NotificationPreferences.SendDigests(now);
+    Notification.Purge(now);
+  }
+}
+
+/// Every hour: each person due their daily digest gets it, and notifications past their time are deleted.
+public workflow NotificationSweep {
+  Tracks    = NotificationWatch.State;
+  Autostart = true;
+  Initial   = Watching;
+
+  event Stop();
+
+  state Watching {
+    subscribe Stop() as Stopping {
+      Finished {
+        Within = TimeSpan.FromDays(36500);
+        Remind Sweep(After = TimeSpan.FromHours(1), ThenEvery = TimeSpan.FromHours(1)) { NotificationWatch.Sweep(DateTime.UtcNow); }
+        Unfinished { }
+      }
+    }
+    on Stopping() { goto Stopped; }
+  }
+  terminal cancel Stopped { }
+}

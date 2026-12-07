@@ -1,0 +1,21 @@
+namespace Osysharp.Notifications;
+
+/// One notification in a mail: what happened, on what, when.
+[Email]
+internal component NotificationMailItem(NotificationMailLine line) {
+  render {
+    Box(borderTW: 1, border: Colors.Border, pt: 3) {
+      Stack(gap: 1) {
+        Text(line.Sentence, fontSize: FontSize.Subhead, fontWeight: FontWeight.Semibold, color: Colors.OnBg);
+        if (line.Title != "") {
+          if (line.Link != "") {
+            Link(line.Link, text: line.Title, color: Colors.Primary, fontSize: FontSize.Body);
+          } else {
+            Text(line.Title, fontSize: FontSize.Body, color: Colors.TextSecondary);
+          }
+        }
+        Text($"{line.At:d MMM HH:mm} UTC", fontSize: FontSize.Caption, color: Colors.TextMuted);
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+namespace Osysharp.Notifications;
+
+/// Where a notification stands. ⚠ Appended, never inserted: an enum is stored by position.
+public enum NotificationState {
+  /// Written; delivered once the commit that wrote it has gone.
+  [Label("Waiting")] Queued,
+  /// In the recipient's bell.
+  [Label("Shown")] Shown,
+  /// In the bell, and mailed if it is still unread when the mention wait is over.
+  [Label("Shown — mail due")] MailDue,
+  /// Never shown — the recipient may not read what it is about, or their account is off.
+  [Label("Not shown")] Withheld,
+  /// Never shown on its own — an unread one about the same thing was already in the bell, and took it.
+  [Label("Joined an unread one")] Merged,
+}

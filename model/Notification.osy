@@ -1,0 +1,248 @@
+namespace Osysharp.Notifications;
+
+using Osysharp.Identity;
+using Osysharp.Mail;
+
+/// Something one person should know: what happened (the event itself), about which record, and whether they have read
+/// it. Written by `Notifier.Notify`, delivered by `NotificationDelivery`, read in the bell, mailed by the sweep.
+///
+/// SECURITY-INVARIANT(notifications-are-the-recipients-own): a person reads their own notifications and nobody else's —
+/// what a colleague is told is theirs — and changes nothing on one but whether they have read it. A new one is only ever
+/// a request to tell somebody: it starts waiting and unseen, in nobody's bell until the delivery has asked whether its
+/// recipient may read what it is about, and a person can only put their OWN name on one. Guarded by
+/// tests/delivery.test.osy `nobody_reads_or_writes_another_persons_notifications`.
+///
+/// ⚑ THE APP DECIDES WHO TELLS, so this is `Extensible`: the kit's own delivery and sweep write as the system, and a
+///   person's request that tells somebody (a mention as they send a note) needs the app's grant —
+///     `partial entity Notification { security { allow create when IsAgent; } }`
+///   Without one, only the app's workflows and timers tell anybody anything.
+[Authority(Extensible)]
+[Unique(Recipient, OpenKey)]
+public entity Notification {
+  /// Who is told.
+  [Required] Principal Recipient;
+  /// The record it is about — any record the app keeps. Read as the reader: one they may not read reads as nothing,
+  /// and a notification about a record that is deleted goes with it.
+  [Required, OnDelete(Remove)] Entity About;
+  /// What happened — the event's class, by full name ("Studio.DraftReadAsked"); "" for the kit's own mention.
+  [MaxLength(200)] string Kind = "";
+  /// Who did it — none for the app itself (a timer, a rule).
+  Principal? By;
+  /// The event itself, as `Events.Write` keeps it — said with its own `Sentence()` when it is read. Can name people, so
+  /// it is personal data: erased with the recipient's.
+  [Classification(Personal.Content)] string Payload = "";
+  /// A mention — the person was named by somebody, which is what "mail me mentions at once" means.
+  bool Mention;
+  /// What makes two notifications the same thing — one unread at a time per key.
+  [Required, MaxLength(300)] string Key;
+  /// The key while it is unread and in the bell; none once read, withheld or merged — so a later one about the same
+  /// thing is new again.
+  [MaxLength(300)] string? OpenKey;
+  /// How many times it happened while it waited unread.
+  int Times = 1;
+  /// When it (last) happened.
+  DateTime At;
+  /// In the bell — delivered, and about something its recipient may read.
+  bool Visible;
+  /// Out of the bell since — its reader can no longer read what it is about (found as the bell was read).
+  bool Lost;
+  DateTime? ReadAt;
+  DateTime? MailedAt;
+  NotificationState State;                          // no default — NotificationDelivery owns it
+  /// Why it was never shown, or stopped being.
+  [MaxLength(300)] string? Problem;
+  security {
+    // Only what is in their bell: one waiting to be delivered, withheld or joined to another is nobody's to read — its
+    // facts may be about a record the recipient was never allowed to see.
+    allow read when IsAuthenticated where Recipient == user && Visible && !Lost;
+    // Reading it, marking it unread, and its leaving the bell when they lose access are theirs; nothing else is — never
+    // what makes it visible, which is the delivery's decision alone.
+    allow update when IsAuthenticated where Recipient == user && Visible;
+    deny update Recipient, About, Kind, By, Payload, Mention, Key, Times, At, MailedAt, State, Visible;
+    // A new one is a request to tell somebody, decided by the delivery — never shown, read or mailed on arrival — and
+    // nobody signed in puts somebody else's name on it.
+    deny create where Visible || Lost || ReadAt != null || MailedAt != null || OpenKey != null || Times != 1;
+    deny create when IsAuthenticated where By != null && By != user;
+    deny delete;
+  }
+
+  /// "Ines Moreau" → "IM"; "ines@x.se" → "I".
+  internal static string Initials(string name) {
+    var parts = name.Trim().Split(" ").Where(p => p != "").ToList();
+    if (parts.Count == 0) { return ""; }
+    if (parts.Count == 1) { return parts[0].Substring(0, 1).ToUpper(); }
+    return (parts[0].Substring(0, 1) + parts[parts.Count - 1].Substring(0, 1)).ToUpper();
+  }
+
+  /// A send for each channel that is ready — what the delivery writes for a notification that reached `n`'s bell.
+  internal void QueueChannelSends() {
+    foreach (var channel in App.Setting<NotificationsSetup>().Channels) {
+      if (!channel.IsReady() || !channel.Reaches(this.Recipient)) { continue; }
+      new NotificationSend { Notification = this, Recipient = this.Recipient, Channel = channel.Key };
+    }
+  }
+
+  /// Delete what is no longer needed: a read notification after `KeepRead`, an unread one after `KeepUnread`, and one
+  /// never shown (withheld, or joined to another) after a day. Answers how many went.
+  internal static int Purge(DateTime now) {
+    var setup = App.Setting<NotificationsSetup>();
+    var readBefore = now - setup.KeepRead;
+    var unreadBefore = now - setup.KeepUnread;
+    var unshownBefore = now - TimeSpan.FromDays(1);
+    var gone = Notification.Where(n => (n.ReadAt != null && n.ReadAt < readBefore)
+                                       || (n.ReadAt == null && n.At < unreadBefore)
+                                       || ((n.State == NotificationState.Withheld || n.State == NotificationState.Merged) && n.At < unshownBefore)).ToList();
+    foreach (var n in gone) { n.Delete(); }
+    return gone.Count;
+  }
+
+  /// Mail `person` the notifications `items` — the daily `digest`, or a single mention — in their language, and mark each
+  /// mailed. Through the app's mail (Osysharp.Mail): it goes after the commit, and a mail it already sent is not sent again.
+  internal static void Mail(Principal person, List<Notification> items, bool digest) {
+    // Each mail names its recipient's language itself (`language =>`), whoever sends it — the sweep, as the system.
+    // Asked of the app's `NotificationPeople`, so an app that writes its own mail is heard everywhere this one goes out.
+    var people = App.Setting<NotificationsSetup>().People;
+    var mail = digest ? people.DigestMail(person, items) : people.MentionMail(person, items[0]);
+    var key = (digest ? "notifications-digest-" : "notifications-mention-") + person.Id.ToString() + "-" + items[0].Id.ToString();
+    SendMail(new MailMessage { To = [person.Email], Subject = mail.Subject, Html = mail.Html, Text = mail.Text }, key);
+    var now = DateTime.UtcNow;
+    foreach (var n in items) { n.MailedAt = now; }
+  }
+
+  // ── telling somebody ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// Write a notification of `e` — what `Notifier.Notify` and `Notifier.NotifyAll` do. It is about the record the event is about.
+  internal static void TellAbout(Principal to, Event e, Principal? by, bool mention, string key) {
+    if (by != null && by.Id == to.Id) { return; }
+    var about = Events.About(e);
+    if (about == null) {
+      throw new ValidationException($"A notification is about a record, and the event “{Events.Label(e)}” is about none — "
+        + "give the event the record it happened to as its first record member "
+        + "(`public sealed class DraftReadAsked { public Draft Draft; }`).");
+    }
+    var kind = Events.Type(e);
+    new Notification { Recipient = to, About = about!, Kind = kind, Payload = Events.Write(e), By = by, Mention = mention,
+                       Key = key != "" ? key : about!.Id.ToString() + ":" + kind,
+                       At = DateTime.UtcNow };
+  }
+
+  /// What becomes of `n` — the decision the delivery makes, written on `n` (and on the unread one it joins).
+  internal NotificationState Deliver() {
+    // The hourly sweep runs from the first notification an app ever delivers.
+    if (!NotificationWatch.Any()) { new NotificationWatch(); }
+    if (!this.Recipient.IsActive) {
+      this.Problem = "Their account is switched off.";
+      return NotificationState.Withheld;
+    }
+    // SECURITY-INVARIANT(notifications-only-about-what-the-recipient-may-read): asked of the record as stored, under the
+    // recipient's own rules (`Records.MayRead`, the record's own security), after the commit that wrote the notification.
+    // A notification that fails it is never shown — not in the bell, not in a mail. Guarded by tests/delivery.test.osy
+    // `a_notification_about_a_record_the_recipient_may_not_read_is_never_shown`.
+    if (!Records.MayRead(this.Recipient, this.About)) {
+      this.Problem = "They may not read what it is about.";
+      return NotificationState.Withheld;
+    }
+    // One unread notification per thing: a second about it joins the first, which moves to the top.
+    var open = Notification.FirstOrDefault(x => x.Recipient == this.Recipient && x.OpenKey == this.Key && x.Id != this.Id);
+    if (open != null) {
+      open.Times = open.Times + 1;
+      if (this.At > open.At) { open.At = this.At; }
+      open.Payload = this.Payload;
+      open.By = this.By;
+      if (this.Mention) { open.Mention = true; }
+      this.Problem = "Joined the unread one about the same thing.";
+      // It happened again: the channels tell them again, about the one in their bell.
+      open.QueueChannelSends();
+      return NotificationState.Merged;
+    }
+    this.Visible = true;
+    this.OpenKey = this.Key;
+    // In their bell — and, at once, on each of the app's channels (`NotificationChannelDelivery`, after this commit).
+    this.QueueChannelSends();
+    if (this.Mention && NotificationPreferences.MailOf(this.Recipient) == NotificationMail.MentionsAtOnce) { return NotificationState.MailDue; }
+    return NotificationState.Shown;
+  }
+
+  /// A mention whose wait is over: mailed to its recipient if they have not read it, may still read what it is about,
+  /// and still want mentions at once.
+  internal void MailIfUnread() {
+    if (!this.Visible || this.Lost || this.ReadAt != null || this.MailedAt != null) { return; }
+    if (NotificationPreferences.MailOf(this.Recipient) != NotificationMail.MentionsAtOnce) { return; }
+    if (!Records.MayRead(this.Recipient, this.About)) { return; }
+    Mail(this.Recipient, [this], false);
+  }
+
+  /// One notification as its reader reads it — run as the reader, who reads the record it is about as themselves.
+  internal NotificationLine Line() {
+    var about = this.About;
+    if (about == null) {
+      // SECURITY-INVARIANT(notifications-only-about-what-the-recipient-may-read) — the read-time half: access lost since
+      // it was delivered (the record reads as nothing to them now) takes it out of the bell, unnamed.
+      this.Lost = true;
+      this.OpenKey = null;
+      this.Problem = "They may no longer read what it is about.";
+      return new NotificationLine { Id = this.Id, Readable = false };
+    }
+    return new NotificationLine { Id = this.Id, Sentence = this.Sentence(), Title = Records.Title(about), Link = Records.Link(about),
+                                  By = this.By == null ? "" : Notifier.NameOf(this.By) };
+  }
+
+  internal void MarkAsRead() {
+    if (this.ReadAt != null) { return; }
+    this.ReadAt = DateTime.UtcNow;
+    this.OpenKey = null;
+  }
+
+  /// The kit's own words: a mention with no event of the app's, and an event that can no longer be read back.
+  internal string KitSentence() {
+    var by = this.By == null ? "" : Notifier.NameOf(this.By);
+    if (this.Mention && this.Kind == "") { return by != "" ? $"{by} mentioned you." : "You were mentioned."; }
+    return "Something happened.";
+  }
+
+  /// What `n` says, in the reader's words — its event's own sentence, read back as the reader may read it; the event's
+  /// label when a record it names is not theirs to read (or no longer there); the kit's own words for a mention.
+  public string Sentence() {
+    if (this.Kind == "" || this.Payload == "") { return this.KitSentence(); }
+    var e = Events.Read(this.Payload);
+    if (e != null) { return e!.Sentence(); }
+    var kind = this.Kind;
+    var info = Events.Catalog().FirstOrDefault(c => c.Type == kind);
+    return info == null ? this.KitSentence() : info!.Label;
+  }
+}
+
+/// Delivers each notification after the commit that wrote it — once, to somebody who may read what it is about.
+///
+/// ⚑ THE DECISION IS A CLOCK DUE AT ONCE, NOT THE `enter`, for the outbox's reason: an autostarted run's `enter` is part
+///   of the commit that wrote the row, and whether the recipient may read the record must be asked of the record AS
+///   STORED. A throw leaves it Queued, and it is tried again.
+public workflow NotificationDelivery {
+  Tracks    = Notification.State;
+  Autostart = true;
+  Initial   = Queued;
+
+  state Queued {
+    Expire { Within = TimeSpan.Zero; Accrues = false; }
+    on Expire {
+      var decided = this.Item.Deliver();
+      if (decided == NotificationState.Withheld) { goto Withheld; }
+      if (decided == NotificationState.Merged) { goto Merged; }
+      if (decided == NotificationState.MailDue) { goto MailDue; }
+      goto Shown;
+    }
+  }
+
+  // A mention for somebody who asked for mentions at once: mailed if it is still unread when the wait is over.
+  state MailDue {
+    Expire { Within = App.Setting<NotificationsSetup>().MentionMailAfter; Accrues = false; }
+    on Expire {
+      this.Item.MailIfUnread();
+      goto Shown;
+    }
+  }
+
+  terminal success Shown { }
+  terminal cancel Withheld { }
+  terminal cancel Merged { }
+}

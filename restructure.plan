@@ -1,0 +1,328 @@
+# restructure.plan — Osysharp.Notifications
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 72 declarations: 47 given a home (8 as instance members, 3 beside their type), 0 tied, 0 with no home, 25 stay.
+# names: 24 renamed, 0 need a name, 20 keep theirs.
+
+## dependents — 5 projects use the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/harbour                  app
+../privacy-notifications            package
+../privacy-notifications/tests      app
+../work-queues-notifications        package
+../work-queues-notifications/tests  app
+
+## docs — 4 pages read, 11 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+../../Docs/reference/ui/notifications-kit.md
+../../Docs/reference/ui/notifications-web-push.md
+../../Docs/reference/workflow/inbox-notifications-kit.md
+README.md
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/notifications-kit.md:46
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/notifications-kit.md:49
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/notifications-kit.md:61
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/notifications-kit.md:67
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/notifications-web-push.md:31
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/notifications-web-push.md:65
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/notifications-web-push.md:71
+# left untouched, does not parse as Osy#: ../../Docs/reference/workflow/inbox-notifications-kit.md:39
+# left untouched, does not parse as Osy#: README.md:14
+# left untouched, does not parse as Osy#: README.md:29
+# left untouched, does not parse as Osy#: README.md:54
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# ../../Apps/harbour/locales/ar.Osysharp.Notifications.osy:102: NotificationsAppName
+# ../../Apps/harbour/locales/ar.Osysharp.Notifications.osy:105: NotificationsAppName
+# ../../Apps/harbour/locales/ar.Osysharp.Notifications.osy:105: NotifierName
+# ../../Apps/harbour/locales/ar.Osysharp.Notifications.osy:11: KitSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Notifications.osy:13: KitSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Notifications.osy:141: NotificationsAppName
+# ../../Apps/harbour/locales/ar.Osysharp.Notifications.osy:142: NotificationsAppName
+# ../../Apps/harbour/locales/ar.Osysharp.Notifications.osy:143: NotificationsAppName
+# ../../Apps/harbour/locales/ar.Osysharp.Notifications.osy:25: NotificationsAppName
+# ../../Apps/harbour/locales/ar.Osysharp.Notifications.osy:33: NotificationsAppName
+# ../../Apps/harbour/locales/ar.Osysharp.Notifications.osy:36: NotificationsAppName
+# ../../Apps/harbour/locales/ar.Osysharp.Notifications.osy:7: KitSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Notifications.osy:8: KitSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Notifications.osy:9: KitSentence
+# ../../Apps/harbour/locales/ar.Osysharp.Privacy.osy:140: Deliver
+# ../../Apps/harbour/locales/ar.Osysharp.Privacy.osy:141: Deliver
+# ../../Apps/harbour/locales/ar.Osysharp.Privacy.osy:144: Deliver
+# ../../Apps/harbour/locales/sv.Osysharp.Notifications.osy:102: NotificationsAppName
+# ../../Apps/harbour/locales/sv.Osysharp.Notifications.osy:105: NotificationsAppName
+# ../../Apps/harbour/locales/sv.Osysharp.Notifications.osy:105: NotifierName
+# ../../Apps/harbour/locales/sv.Osysharp.Notifications.osy:11: KitSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Notifications.osy:13: KitSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Notifications.osy:141: NotificationsAppName
+# ../../Apps/harbour/locales/sv.Osysharp.Notifications.osy:142: NotificationsAppName
+# ../../Apps/harbour/locales/sv.Osysharp.Notifications.osy:143: NotificationsAppName
+# ../../Apps/harbour/locales/sv.Osysharp.Notifications.osy:25: NotificationsAppName
+# ../../Apps/harbour/locales/sv.Osysharp.Notifications.osy:33: NotificationsAppName
+# ../../Apps/harbour/locales/sv.Osysharp.Notifications.osy:36: NotificationsAppName
+# ../../Apps/harbour/locales/sv.Osysharp.Notifications.osy:7: KitSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Notifications.osy:8: KitSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Notifications.osy:9: KitSentence
+# ../../Apps/harbour/locales/sv.Osysharp.Privacy.osy:140: Deliver
+# ../../Apps/harbour/locales/sv.Osysharp.Privacy.osy:141: Deliver
+# ../../Apps/harbour/locales/sv.Osysharp.Privacy.osy:144: Deliver
+# ../../Docs/reference/ui/notifications-kit.md:13: Mention
+# ../../Docs/reference/ui/notifications-kit.md:13: Notify
+# ../../Docs/reference/ui/notifications-kit.md:13: NotifyAll
+# ../../Docs/reference/ui/notifications-kit.md:14: SaidOf
+# ../../Docs/reference/ui/notifications-kit.md:16: MyNotificationLines
+# ../../Docs/reference/ui/notifications-kit.md:16: OpenNotification
+# ../../Docs/reference/ui/notifications-kit.md:16: UnreadNotifications
+# ../../Docs/reference/ui/notifications-kit.md:17: MarkAllNotificationsRead
+# ../../Docs/reference/ui/notifications-kit.md:17: MarkNotificationRead
+# ../../Docs/reference/ui/notifications-web-push.md:16: PushPublicKey
+# ../../Docs/reference/ui/notifications-web-push.md:16: SubscribeToPush
+# ../../Docs/reference/ui/notifications-web-push.md:16: UnreadNotificationLines
+# ../../Docs/reference/ui/notifications-web-push.md:16: UnsubscribeFromPush
+# package.osy:15: Notify
+# package.osy:16: NotifyAll
+# tests/locales/sv.osy:100: KitSentence
+# tests/locales/sv.osy:101: KitSentence
+# tests/locales/sv.osy:102: KitSentence
+# tests/locales/sv.osy:104: KitSentence
+# tests/locales/sv.osy:105: KitSentence
+# tests/locales/sv.osy:107: KitSentence
+# tests/locales/sv.osy:109: KitSentence
+# tests/locales/sv.osy:121: NotificationsAppName
+# tests/locales/sv.osy:129: NotificationsAppName
+# tests/locales/sv.osy:132: NotificationsAppName
+# tests/locales/sv.osy:196: NotificationsAppName
+# tests/locales/sv.osy:199: NotificationsAppName
+# tests/locales/sv.osy:250: NotificationsAppName
+# tests/locales/sv.osy:251: NotificationsAppName
+# tests/locales/sv.osy:252: NotificationsAppName
+
+## homes — name, kind, home, as; why; how many references name it
+Base64Url                    function  -> WebPushChannel      static              # its users · 3 references in 1 file
+ChannelWaitAfter             function  -> NotificationSend    static              # its users · 1 reference in 1 file
+Clipped                      function  -> NotificationSend    static              # pinned · 2 references in 2 files
+Deliver                      function  -> Notification        instance (n)        # first parameter · 1 reference in 1 file
+KitSentence                  function  -> Notification        instance (n)        # first parameter · 2 references in 1 file
+LastReadIn                   function  -> NotificationPreferences static              # names it most · 1 reference in 1 file
+LineOf                       function  -> Notification        instance (n)        # first parameter · 3 references in 2 files
+MailIfUnread                 function  -> Notification        instance (n)        # first parameter · 1 reference in 1 file
+MailLanguageOf               function  -> NotificationPreferences static              # pinned · 2 references in 1 file
+MailLines                    function  -> NotificationMailLine static              # pinned · 2 references in 1 file
+MailLink                     function  -> NotificationMailLine static              # pinned · 2 references in 1 file
+MailNotifications            function  -> Notification        static              # names it most · 2 references in 2 files
+MailOf                       function  -> NotificationPreferences static              # names it most · 3 references in 2 files
+MarkAllNotificationsRead     function  -> MyNotifications     static              # pinned · 7 references in 5 files
+MarkNotificationRead         function  -> MyNotifications     static              # pinned · 3 references in 1 file
+MarkRead                     function  -> Notification        instance (n)        # first parameter · 3 references in 1 file
+Mention                      function  -> Notifier            static              # pinned · 1 reference in 1 file
+MyNotificationLines          function  -> MyNotifications     static              # pinned · 25 references in 9 files
+NotificationChannelNamed     function  -> NotificationSend    static              # its users · 1 reference in 1 file
+NotificationInitials         function  -> Notification        static              # pinned · 1 reference in 1 file
+NotificationLineOf           function  -> MyNotifications     static              # pinned · 1 reference in 1 file
+NotificationsAppName         function  -> NotificationMailLine static              # pinned · 7 references in 1 file
+NotifierName                 function  -> Notifier            static              # pinned · 4 references in 4 files
+Notify                       function  -> Notifier            static              # pinned · 11 references in 9 files
+NotifyAll                    function  -> Notifier            static              # pinned · 6 references in 6 files
+OpenNotification             function  -> MyNotifications     static              # pinned · 3 references in 2 files
+OriginOf                     function  -> WebPushChannel      static              # pinned · 2 references in 1 file
+PurgeNotifications           function  -> Notification        static              # names it most · 1 reference in 1 file
+PushOf                       function  -> NotificationPreferences static              # names it most · 1 reference in 1 file
+PushPublicKey                function  -> PushSubscription    static              # pinned · 1 reference in 1 file
+PushTo                       function  -> WebPushChannel      static              # its users · 1 reference in 1 file
+QueueChannelSends            function  -> Notification        instance (n)        # first parameter · 2 references in 1 file
+RememberLanguage             function  -> NotificationPreferences static              # names it most · 2 references in 2 files
+SaidOf                       function  -> Notification        instance (n)        # first parameter · 5 references in 5 files
+SendDigests                  function  -> NotificationPreferences static              # names it most · 1 reference in 1 file
+SendOnChannel                function  -> NotificationSend    instance (s)        # first parameter · 1 reference in 1 file
+SubscribeToPush              function  -> PushSubscription    static              # names it most · 7 references in 2 files
+SweepNotifications           function  -> NotificationWatch   static              # its users · 1 reference in 1 file
+TellAbout                    function  -> Notification        static              # names it most · 2 references in 1 file
+TheWebPush                   function  -> WebPushChannel      static              # returns its type · 1 reference in 1 file
+UnreadNotificationLines      function  -> MyNotifications     static              # pinned · 1 reference in 1 file
+UnreadNotifications          function  -> MyNotifications     static              # pinned · 20 references in 5 files
+UnsubscribeFromPush          function  -> PushSubscription    static              # names it most · no references
+VapidToken                   function  -> WebPushChannel      static              # names it most · 1 reference in 1 file
+
+## beside — a workflow stays its own type, in its tracked entity's file
+NotificationChannelDelivery  workflow  -> NotificationSend    # it tracks NotificationSend; a workflow stays its own type
+NotificationDelivery         workflow  -> Notification        # it tracks Notification; a workflow stays its own type
+NotificationSweep            workflow  -> NotificationWatch   # it tracks NotificationWatch; a workflow stays its own type
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+NotificationBell             component -> model/NotificationBell.osy # from model/Bell.osy
+NotificationList             component -> model/NotificationList.osy # from model/Bell.osy
+NotificationRow              component -> model/NotificationRow.osy # from model/Bell.osy
+INotificationChannel         interface -> model/INotificationChannel.osy # from model/Channels.osy
+NotificationSendState        enum      -> model/NotificationSendState.osy # from model/Channels.osy
+NotificationSend             entity    -> model/NotificationSend.osy # from model/Channels.osy
+NotificationChannelDelivery  workflow  -> model/NotificationSend.osy # from model/Channels.osy
+NotificationWatchState       enum      -> model/NotificationWatchState.osy # from model/Digest.osy
+NotificationWatch            entity    -> model/NotificationWatch.osy # from model/Digest.osy
+NotificationMailLine         class     -> model/NotificationMailLine.osy # from model/Digest.osy
+NotificationDigestMail       component -> model/NotificationDigestMail.osy # from model/Digest.osy
+NotificationMentionMail      component -> model/NotificationMentionMail.osy # from model/Digest.osy
+NotificationMailItem         component -> model/NotificationMailItem.osy # from model/Digest.osy
+NotificationSweep            workflow  -> model/NotificationWatch.osy # from model/Digest.osy
+NotificationState            enum      -> model/NotificationState.osy # from model/Notifications.osy
+Notification                 entity    -> model/Notification.osy   # from model/Notifications.osy
+NotificationLine             class     -> model/NotificationLine.osy # from model/Notifications.osy
+NotificationDelivery         workflow  -> model/Notification.osy   # from model/Notifications.osy
+ReceivesNotifications        policy    -> model/ReceivesNotifications.osy # from model/Setup.osy
+NotificationsSetup           class     -> model/NotificationsSetup.osy # from model/Setup.osy
+NotificationPeople           class     -> model/NotificationPeople.osy # from model/Setup.osy
+NotificationMail             enum      -> model/NotificationMail.osy # from model/Setup.osy
+NotificationPreferences      entity    -> model/NotificationPreferences.osy # from model/Setup.osy
+NotificationPush             enum      -> model/NotificationPush.osy # from model/WebPush.osy
+PushSubscription             entity    -> model/PushSubscription.osy # from model/WebPush.osy
+WebPushChannel               class     -> model/WebPushChannel.osy # from model/WebPush.osy
+
+## stays
+INotificationChannel         interface # an interface stays its own type
+MyNotifications              class     # a class with behaviour stays its own type
+Notification                 entity    # a type of its own
+NotificationBell             component # a type of its own
+NotificationDigestMail       component # a type of its own
+NotificationLine             class     # kept a type of its own: your `keep` line
+NotificationList             component # a type of its own
+NotificationMail             enum      # an enum keeps its name and place (it may type a stored field)
+NotificationMailItem         component # a type of its own
+NotificationMailLine         class     # a class the plan gives members stays its own type
+NotificationMentionMail      component # a type of its own
+NotificationPeople           class     # a class with behaviour stays its own type
+NotificationPreferences      entity    # a type of its own
+NotificationPush             enum      # an enum keeps its name and place (it may type a stored field)
+NotificationRow              component # a type of its own
+NotificationSend             entity    # a type of its own
+NotificationSendState        enum      # an enum keeps its name and place (it may type a stored field)
+NotificationState            enum      # an enum keeps its name and place (it may type a stored field)
+NotificationWatch            entity    # a type of its own
+NotificationWatchState       enum      # an enum keeps its name and place (it may type a stored field)
+NotificationsSetup           class     # its full name is a stored key — `Osysharp.Notifications.NotificationsSetup.<Field>` keys the organization's policy rules and their exceptions — and no migration line renames one
+Notifier                     class     # a class with behaviour stays its own type
+PushSubscription             entity    # a type of its own
+ReceivesNotifications        policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+WebPushChannel               class     # a class with behaviour stays its own type
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads, a caller passes null or it is [JudgedFor] a parameter, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+Base64Url
+ChannelWaitAfter
+Deliver
+KitSentence
+MailIfUnread
+NotificationChannelNamed
+PushTo
+QueueChannelSends
+SendOnChannel
+SweepNotifications
+VapidToken
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+NotificationRow              # drawn only by NotificationList
+
+## pins
+pin Clipped -> NotificationSend
+pin MailLanguageOf -> NotificationPreferences
+pin MailLines -> NotificationMailLine
+pin MailLink -> NotificationMailLine
+pin MarkAllNotificationsRead -> MyNotifications
+pin MarkNotificationRead -> MyNotifications
+pin Mention -> Notifier
+pin MyNotificationLines -> MyNotifications
+pin NotificationInitials -> Notification
+pin NotificationLineOf -> MyNotifications
+pin NotificationsAppName -> NotificationMailLine
+pin NotifierName -> Notifier
+pin Notify -> Notifier
+pin NotifyAll -> Notifier
+pin OpenNotification -> MyNotifications
+pin OriginOf -> WebPushChannel
+pin PushPublicKey -> PushSubscription
+pin UnreadNotificationLines -> MyNotifications
+pin UnreadNotifications -> MyNotifications
+keep NotificationLine
+internal Base64Url
+internal ChannelWaitAfter
+internal Clipped
+internal Deliver
+internal KitSentence
+internal LastReadIn
+internal LineOf
+internal MailIfUnread
+internal MailLanguageOf
+internal MailLines
+internal MailLink
+internal MailNotifications
+internal MailOf
+internal MarkRead
+internal NotificationChannelNamed
+internal NotificationInitials
+internal NotificationLineOf
+internal NotificationsAppName
+internal OriginOf
+internal PurgeNotifications
+internal PushOf
+internal PushTo
+internal QueueChannelSends
+internal RememberLanguage
+internal SendDigests
+internal SendOnChannel
+internal SweepNotifications
+internal TellAbout
+internal TheWebPush
+internal VapidToken
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+Base64Url                    WebPushChannel.Base64Url                   WebPushChannel.Base64Url
+ChannelWaitAfter             NotificationSend.ChannelWaitAfter          NotificationSend.WaitAfter                 # yours
+Clipped                      NotificationSend.Clipped                   NotificationSend.Clipped
+Deliver                      n.Deliver                                  n.Deliver
+KitSentence                  n.KitSentence                              n.KitSentence
+LastReadIn                   NotificationPreferences.LastReadIn         NotificationPreferences.LastReadIn
+LineOf                       n.LineOf                                   n.Line                                     # yours
+MailIfUnread                 n.MailIfUnread                             n.MailIfUnread
+MailLanguageOf               NotificationPreferences.MailLanguageOf     NotificationPreferences.MailLanguageOf
+MailLines                    NotificationMailLine.MailLines             NotificationMailLine.LinesOf               # yours
+MailLink                     NotificationMailLine.MailLink              NotificationMailLine.Address               # yours
+MailNotifications            Notification.MailNotifications             Notification.Mail                          # needs a name: one word (candidate `Mail`); yours
+MailOf                       NotificationPreferences.MailOf             NotificationPreferences.MailOf
+MarkAllNotificationsRead     MyNotifications.MarkAllNotificationsRead   MyNotifications.MarkAllRead                # yours
+MarkNotificationRead         MyNotifications.MarkNotificationRead       MyNotifications.MarkRead                   # yours
+MarkRead                     n.MarkRead                                 n.MarkAsRead                               # yours
+Mention                      Notifier.Mention                           Notifier.Mention
+MyNotificationLines          MyNotifications.MyNotificationLines        MyNotifications.Lines                      # needs a name: another type's name (`NotificationLines`); yours
+NotificationChannelNamed     NotificationSend.ChannelNamed              NotificationSend.ChannelNamed
+NotificationInitials         Notification.NotificationInitials          Notification.Initials                      # needs a name: one word (candidate `Initials`); yours
+NotificationLineOf           MyNotifications.NotificationLineOf         MyNotifications.LineOf                     # yours
+NotificationsAppName         NotificationMailLine.NotificationsAppName  NotificationMailLine.AppName               # yours
+NotifierName                 Notifier.NotifierName                      Notifier.NameOf                            # needs a name: one word (candidate `Name`); yours
+Notify                       Notifier.Notify                            Notifier.Notify
+NotifyAll                    Notifier.NotifyAll                         Notifier.NotifyAll
+OpenNotification             MyNotifications.OpenNotification           MyNotifications.Open                       # yours
+OriginOf                     WebPushChannel.OriginOf                    WebPushChannel.OriginOf
+PurgeNotifications           Notification.PurgeNotifications            Notification.Purge                         # needs a name: one word (candidate `Purge`); yours
+PushOf                       NotificationPreferences.PushOf             NotificationPreferences.PushOf
+PushPublicKey                PushSubscription.PublicKey                 PushSubscription.PublicKey
+PushTo                       WebPushChannel.PushTo                      WebPushChannel.PushTo
+QueueChannelSends            n.QueueChannelSends                        n.QueueChannelSends
+RememberLanguage             NotificationPreferences.RememberLanguage   NotificationPreferences.RememberLanguage
+SaidOf                       n.SaidOf                                   n.Sentence                                 # yours
+SendDigests                  NotificationPreferences.SendDigests        NotificationPreferences.SendDigests
+SendOnChannel                s.OnChannel                                s.SendOnChannel                            # yours
+SubscribeToPush              PushSubscription.SubscribeToPush           PushSubscription.Subscribe                 # yours
+SweepNotifications           NotificationWatch.SweepNotifications       NotificationWatch.Sweep                    # yours
+TellAbout                    Notification.TellAbout                     Notification.TellAbout
+TheWebPush                   WebPushChannel.TheWebPush                  WebPushChannel.Configured                  # yours
+UnreadNotificationLines      MyNotifications.UnreadNotificationLines    MyNotifications.UnreadLines                # yours
+UnreadNotifications          MyNotifications.UnreadNotifications        MyNotifications.UnreadCount                # yours
+UnsubscribeFromPush          PushSubscription.UnsubscribeFromPush       PushSubscription.Unsubscribe               # yours
+VapidToken                   WebPushChannel.VapidToken                  WebPushChannel.VapidToken

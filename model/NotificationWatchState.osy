@@ -1,0 +1,7 @@
+namespace Osysharp.Notifications;
+
+/// Where the sweep stands. ⚠ Appended, never inserted.
+public enum NotificationWatchState {
+  [Label("Sweeping hourly")] Watching,
+  [Label("Stopped")] Stopped,
+}

@@ -1,0 +1,14 @@
+namespace Osysharp.Notifications;
+
+/// Where one send stands. ⚠ Appended, never inserted: an enum is stored by position.
+public enum NotificationSendState {
+  /// Written with the notification's delivery; sent once that has gone.
+  [Label("Waiting")] Queued,
+  /// Refused by the channel; waiting before the next try.
+  [Label("Trying again")] Retrying,
+  [Label("Sent")] Sent,
+  /// Not sent, and never will be — why is on it.
+  [Label("Not sent")] NotSent,
+  /// Refused on every try.
+  [Label("Failed")] Failed,
+}

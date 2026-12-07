@@ -1,0 +1,23 @@
+namespace Osysharp.Notifications;
+
+using Osysharp.Identity;
+using Osysharp.EmailTemplates;
+
+/// The daily digest: what `person` has not seen, newest first.
+[Email]
+public component NotificationDigestMail(Principal person, List<Notification> items) {
+  language => NotificationPreferences.MailLanguageOf(person);
+  subject => items.Count == 1 ? $"1 thing waiting for you in {NotificationMailLine.AppName()}"
+                              : $"{items.Count} things waiting for you in {NotificationMailLine.AppName()}";
+  render {
+    EmailLayout(NotificationMailLine.AppName(), preview: "What happened while you were away, newest first.",
+                footer: "You get this because you have not read these in the app. Change what is mailed to you under Settings › Notifications.") {
+      EmailHeading("While you were away");
+      EmailText("These are waiting for you. Each one opens where it happened.");
+      foreach (var line in NotificationMailLine.LinesOf(items)) {
+        NotificationMailItem(line);
+      }
+      EmailButton("Open " + NotificationMailLine.AppName(), NotificationMailLine.Address("/"));
+    }
+  }
+}

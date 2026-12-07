@@ -1,0 +1,8 @@
+namespace Osysharp.Notifications;
+
+/// What is mailed to a person. ⚠ Appended, never inserted: an enum is stored by position.
+public enum NotificationMail {
+  [Label("Mentions at once, everything else in a daily digest")] MentionsAtOnce,
+  [Label("A daily digest of what I have not seen")] Daily,
+  [Label("Nothing — I read them in the app")] Off,
+}

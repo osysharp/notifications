@@ -1,0 +1,22 @@
+namespace Osysharp.Notifications;
+
+using Osysharp.Identity;
+using Osysharp.EmailTemplates;
+
+/// A mention, mailed because it is still unread.
+[Email]
+internal component NotificationMentionMail(Principal person, Notification item) {
+  language => NotificationPreferences.MailLanguageOf(person);
+  subject => item.By == null ? $"You were mentioned in {NotificationMailLine.AppName()}"
+                             : $"{Notifier.NameOf(item.By)} mentioned you in {NotificationMailLine.AppName()}";
+  render {
+    EmailLayout(NotificationMailLine.AppName(), preview: "You were mentioned, and have not read it yet.",
+                footer: "You get this because you asked for mentions at once. Change it under Settings › Notifications.") {
+      foreach (var line in NotificationMailLine.LinesOf([item])) {
+        EmailHeading(line.Sentence);
+        if (line.Title != "") { EmailText(line.Title); }
+        if (line.Link != "") { EmailButton("Open it", line.Link); }
+      }
+    }
+  }
+}

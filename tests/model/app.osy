@@ -76,19 +76,19 @@ public sealed class MemoFiled { public Draft Draft; }
 
 /// Ask `to` to read draft `d` — what the studio's "Ask for a read" button does.
 public void AskForARead(Draft d, Person to) {
-  Notify(to, new ReadAsked { Draft = d, By = Session.CurrentUser as Person }, by: Session.CurrentUser);
+  Notifier.Notify(to, new ReadAsked { Draft = d, By = Session.CurrentUser as Person }, by: Session.CurrentUser);
   UnitOfWork.Commit();
 }
 
-/// Ask every one of `readers` for a read at once — the app's own `List<Person>`, handed straight to `NotifyAll`.
+/// Ask every one of `readers` for a read at once — the app's own `List<Person>`, handed straight to `Notifier.NotifyAll`.
 public void AskEveryoneForARead(Draft d, List<Person> readers) {
-  NotifyAll(readers, new ReadAsked { Draft = d, By = Session.CurrentUser as Person }, by: Session.CurrentUser);
+  Notifier.NotifyAll(readers, new ReadAsked { Draft = d, By = Session.CurrentUser as Person }, by: Session.CurrentUser);
   UnitOfWork.Commit();
 }
 
 /// Name `to` in a comment on draft `d` — a mention, in the kit's own words.
 public void MentionInAComment(Draft d, Person to) {
-  Mention(to, d, by: Session.CurrentUser);
+  Notifier.Mention(to, d, by: Session.CurrentUser);
   UnitOfWork.Commit();
 }
 

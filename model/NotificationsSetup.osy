@@ -1,0 +1,31 @@
+namespace Osysharp.Notifications;
+
+/// How the app's notifications work — `app.Notifications = new NotificationsSetup { AppName = "Studio" };`.
+///
+/// The kit needs nothing about the records it tells people about, nor about what happened to them: what a record is
+/// called, where it opens and who may read it are the record's own facts (`[Title]`, the page that `[Opens]` it, its
+/// `security { }`), and what happened is an event, which says itself (`e.Sentence()`).
+[AppSetting("Notifications")]
+public class NotificationsSetup {
+  /// The name a mail is signed with ("Harbour"). Empty: the mail says "your app".
+  public string AppName = "";
+  /// How long a READ notification is kept before it is deleted.
+  public TimeSpan KeepRead = TimeSpan.FromDays(30);
+  /// How long an UNREAD one is kept — somebody away for a month still finds what happened, and then it goes.
+  public TimeSpan KeepUnread = TimeSpan.FromDays(180);
+  /// How long a mention waits, unread, before it is mailed to somebody who asked for mentions at once — long enough
+  /// that a person at their desk reads it in the app and gets no mail.
+  public TimeSpan MentionMailAfter = TimeSpan.FromMinutes(5);
+  /// The hour the daily digest goes out on the app's clock (`Osysharp.TimeZone`, the time zone staff pick in Settings ›
+  /// Time and date) — the first hourly sweep at or after it, once a day.
+  public int DigestHour = 6;
+  /// What a person's mail says and in which language — override `LanguageOf` when the app keeps one on the account.
+  public NotificationPeople People = new NotificationPeople();
+  /// The ways, beside the bell and mail, a person is told AT ONCE — each one an `INotificationChannel`, its own key.
+  /// The kit's own: `new WebPushChannel { … }`, to the browsers a person allowed to notify them. None by default.
+  public List<INotificationChannel> Channels = [];
+  /// How many times a channel is tried before it is given up on — a push service that is down is tried again.
+  public int ChannelAttempts = 5;
+  /// The wait after a channel's first refused try; it doubles after each, never past an hour.
+  public TimeSpan ChannelRetryAfter = TimeSpan.FromMinutes(1);
+}

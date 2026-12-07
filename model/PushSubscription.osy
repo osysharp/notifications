@@ -1,0 +1,68 @@
+namespace Osysharp.Notifications;
+
+using Osysharp.Identity;
+
+/// One browser a person allowed to notify them — its push subscription, made by `PushSubscription.Subscribe`.
+///
+/// SECURITY-INVARIANT(push-subscriptions-are-their-persons-own): a person adds and removes only their own, and nobody —
+/// themselves included — reads the endpoint or its keys back: the kit's push is the only thing that opens them. Guarded by
+/// tests/push.test.osy `a_push_subscription_receives_an_immediate_notification_and_not_one_it_may_not_read` (its owner reads
+/// back only the host, never the endpoint).
+[Unique(Person, EndpointHash)]
+public entity PushSubscription {
+  /// Whose browser it is.
+  [Required] Principal Person;
+  /// SHA-256 of the endpoint, in hex — how a subscription is found again without opening any.
+  [Required, MaxLength(64)] string EndpointHash;
+  /// The push service's address for this browser (`PushSubscription.endpoint`), sealed.
+  [Required, MaxLength(4000), Classification(Personal.Content)] string SealedEndpoint;
+  /// The browser's `p256dh` and `auth` keys, sealed — kept for a push that carries a payload; this one carries none.
+  [MaxLength(4000), Classification(Personal.Content)] string SealedKeys = "";
+  /// The push service's host ("fcm.googleapis.com") — what a person sees of it, and what a problem names.
+  [Required, MaxLength(255)] string Host;
+  DateTime At;
+  DateTime? LastPushedAt;
+  /// The push service's last refusal.
+  [MaxLength(300)] string? Problem;
+  security {
+    allow read, create, delete when ReceivesNotifications where Person == user;
+    deny read SealedEndpoint, SealedKeys;
+    deny update;
+  }
+
+  // ── what the browser calls ────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// The key a browser subscribes with (`pushManager.subscribe({ applicationServerKey })`) — "" when the app pushes
+  /// nothing, so the page offers no "turn on notifications".
+  public static string PublicKey() {
+    var push = WebPushChannel.Configured();
+    return push == null ? "" : push!.PublicKey;
+  }
+
+  /// The signed-in person allows this browser to notify them: its subscription's `endpoint` and `keys` (the
+  /// `PushSubscription.toJSON()` a browser gives). The same browser again is the same subscription.
+  public static void Subscribe(string endpoint, string p256dh = "", string auth = "") {
+    var me = Session.CurrentUser;
+    if (me == null) { return; }
+    var address = endpoint.Trim();
+    if (!address.StartsWith("https://") || address.Length > 2000 || address.IndexOf("/", 8) < 0) {
+      throw new ValidationException("A push subscription's endpoint is the https address its browser's push service gave it.");
+    }
+    var hash = Crypto.Sha256Hex(address);
+    if (!PushSubscription.Any(s => s.Person == me && s.EndpointHash == hash)) {
+      new PushSubscription { Person = me, EndpointHash = hash, SealedEndpoint = Crypto.Encrypt(address),
+                             SealedKeys = p256dh == "" ? "" : Crypto.Encrypt(p256dh + " " + auth),
+                             Host = WebPushChannel.OriginOf(address).Substring(8), At = DateTime.UtcNow };
+    }
+    UnitOfWork.Commit();
+  }
+
+  /// The signed-in person takes this browser off — as they turn notifications off in it, or sign out of it.
+  public static void Unsubscribe(string endpoint) {
+    var me = Session.CurrentUser;
+    if (me == null) { return; }
+    var hash = Crypto.Sha256Hex(endpoint.Trim());
+    foreach (var s in PushSubscription.Where(x => x.Person == me && x.EndpointHash == hash).ToList()) { s.Delete(); }
+    UnitOfWork.Commit();
+  }
+}

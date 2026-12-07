@@ -1,0 +1,39 @@
+namespace Osysharp.Notifications;
+
+using Osysharp.Identity;
+
+//
+// The bell is always there and mail waits for what was not read; a CHANNEL tells a person the moment a notification is
+// in their bell — a push to their phone, a chat message. The app names its channels in `NotificationsSetup.Channels`;
+// the kit's own is `WebPushChannel`, and an adapter package writes another as a class over `INotificationChannel`.
+//
+// ⚑ ONE SEND PER NOTIFICATION AND CHANNEL. Each notification that reaches a bell writes a `NotificationSend` for each
+//   channel, delivered by its own workflow after the delivery's commit — so a push service that is down is tried
+//   again without the bell being delivered twice, and one channel's trouble is nobody else's.
+//
+// ⚑ EVERY TRY ASKS AGAIN, of the record as stored and under the recipient's own rules, whether they may read what it is
+//   about — a send can wait an hour for a push service, and access lost meanwhile ends it unsent. Then the person's own
+//   settings (`Wants`), then the channel. SECURITY-INVARIANT(notifications-only-about-what-the-recipient-may-read).
+
+/// A way to tell a person at once. Implement it in an adapter package; name instances in `NotificationsSetup.Channels`.
+public interface INotificationChannel {
+  /// Stable, and written on every send — "push". Never renamed.
+  string Key { get; }
+  /// Can it send right now — its keys and settings set? One that is not ready sends nothing, and nothing waits on it.
+  bool IsReady();
+  /// Tell `person` that `n` is in their bell. Throw to be tried again (`ChannelAttempts`, waits doubling);
+  /// `idempotencyKey` is the same on every try of one send.
+  ///
+  /// ⚠ The channel is handed the notification, not its words, and is asked as the system. A channel that carries the
+  ///   sentence or the record's title off the app must say them AS ITS RECIPIENT would read them; the kit's own Web Push
+  ///   carries neither — the browser fetches them, signed in as its person.
+  [Effects(Effect.Sends)]
+  void Send(Principal person, Notification n, string idempotencyKey);
+
+  // ── added with defaults: an adapter that omits them keeps compiling ──
+  /// Does `person` want `n` sent this way — their own settings. Everything, by default.
+  bool Wants(Principal person, Notification n) => true;
+  /// Has `person` anywhere it reaches — a browser they subscribed, a number they gave? Nobody it cannot reach gets a
+  /// send. Everybody, by default.
+  bool Reaches(Principal person) => true;
+}

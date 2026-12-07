@@ -1,0 +1,4 @@
+namespace Osysharp.Notifications;
+
+/// Who has a bell and notification preferences — the people the app tells things. `policy ReceivesNotifications => IsAgent;`
+policy ReceivesNotifications;

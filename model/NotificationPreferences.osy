@@ -1,0 +1,113 @@
+namespace Osysharp.Notifications;
+
+using Osysharp.Identity;
+using Osysharp.TimeZone;
+
+/// A person's own notification preferences — one row each, made the first time they open the page (a
+/// personal section: `Owner = Person`). The page is generated: `NotificationPreferencesPage` at
+/// `/settings/notifications`.
+[Settings("Notifications", Authorize = ReceivesNotifications, Owner = Person, Route = "/settings/notifications",
+          Group = "You", Order = 10, Icon = Icons.Bell,
+          Hint = "What is pushed and mailed to you.",
+          Description = "The bell shows everything as it happens. These are yours alone: what is pushed to your devices at once, and what is mailed to you when you have not read it in the app.",
+          Saved = "Your notification preferences are saved.")]
+[SettingsGroup("Mail", "Mail is only ever about what you have not read here. Mail goes to the address you sign in with.")]
+[SettingsGroup("Push", "Sent at once to each browser or phone where you allowed notifications. It says only that something is waiting; it opens here.")]
+// The app's privacy desk reads them to answer a person's request (Osysharp.Privacy.Notifications) — its grant:
+// `partial entity NotificationPreferences { security { allow read when ManagesPrivacy; } }`.
+[Authority(Extensible)]
+public entity NotificationPreferences {
+  /// Whose they are.
+  [Required] Principal Person;
+  [Setting("Mail me", Group = "Mail", Hint = "A mention waits a few minutes first — read it here and no mail is sent.")]
+  NotificationMail Mail = NotificationMail.MentionsAtOnce;
+  [Setting("Push to my devices", Group = "Push", Hint = "Only to the browsers and phones where you turned notifications on.")]
+  NotificationPush Push = NotificationPush.Everything;
+  /// The language they last read the app in — what their mail is written in (`NotificationPeople.LanguageOf`).
+  [MaxLength(20)] string Language = "";
+  /// When their last daily digest went.
+  DateTime? LastDigestAt;
+  security {
+    // A person's own row: they read it and change it, and nobody else does — the sweep that mails them reads it as the
+    // system. Which language they read in and when they were last mailed are the kit's to write.
+    allow read, create, update when ReceivesNotifications where Person == user;
+    deny update Person, LastDigestAt;
+  }
+
+  /// Mail each person due one the unread notifications they have not been mailed — once a day, from `DigestHour` on the
+  /// app's clock (`Osysharp.TimeZone`): the team's morning, wherever the server is, and in summer time as in winter.
+  /// Answers how many digests went.
+  internal static int SendDigests(DateTime now) {
+    var setup = App.Setting<NotificationsSetup>();
+    var clock = AppClock.Current();
+    var local = clock.Local(now);
+    if (local.Hour < setup.DigestHour) { return 0; }
+    var today = clock.DayOf(now);
+    var sent = 0;
+    var waiting = Notification.Where(n => n.Visible && !n.Lost && n.ReadAt == null && n.MailedAt == null).Include(n => n.Recipient).ToList();
+    List<Guid> asked = [];
+    foreach (var w in waiting) {
+      var person = w.Recipient;
+      if (asked.Contains(person.Id)) { continue; }
+      asked.Add(person.Id);
+      if (!person.IsActive || MailOf(person) == NotificationMail.Off) { continue; }
+      var mine = NotificationPreferences.FirstOrDefault(p => p.Person == person);
+      // One a day — a day on the team's wall, so a digest at 07:00 in Stockholm is not sent again at 02:00 UTC.
+      if (mine != null && mine.LastDigestAt != null && clock.DayOf(mine.LastDigestAt.Value) == today) { continue; }
+      // Only what they may still read — asked again now, as a mail outlives the moment it was delivered: all of theirs
+      // at once, one read per kind of record.
+      var theirs = waiting.Where(x => x.Recipient.Id == person.Id).OrderByDescending(x => x.At).ToList();
+      var readable = Records.Readable(person, theirs.Where(x => x.About != null).Select(x => x.About).ToList()).Select(r => r.Id).ToList();
+      var items = theirs.Where(x => x.About != null && readable.Contains(x.About.Id)).ToList();
+      if (items.Count == 0) { continue; }
+      try {
+        Notification.Mail(person, items, true);
+        if (mine == null) { mine = new NotificationPreferences { Person = person }; }
+        mine.LastDigestAt = now;
+        sent = sent + 1;
+      } catch (Exception ex) {
+        // One person's mail that cannot be written keeps nobody else's from going; it is tried again next hour.
+        Log.Warning("The notification digest for " + person.Id.ToString() + " could not be written: " + ex.Message);
+      }
+    }
+    return sent;
+  }
+
+  /// How `person` wants to be mailed — their row's choice, or the default when they never opened the page.
+  internal static NotificationMail MailOf(Principal person) {
+    var mine = NotificationPreferences.FirstOrDefault(p => p.Person == person);
+    return mine == null ? NotificationMail.MentionsAtOnce : mine.Mail;
+  }
+
+  /// What `person` wants pushed — their row's choice, or everything when they never opened the page: allowing a browser
+  /// to notify them was the asking.
+  internal static NotificationPush PushOf(Principal person) {
+    var mine = NotificationPreferences.FirstOrDefault(p => p.Person == person);
+    return mine == null ? NotificationPush.Everything : mine.Push;
+  }
+
+  /// The language `person` last read the app in — "" when the app never saw them read it.
+  internal static string LastReadIn(Principal person) {
+    var mine = NotificationPreferences.FirstOrDefault(p => p.Person == person);
+    return mine == null ? "" : mine.Language;
+  }
+
+  /// The language `person`'s mail is written in: the app's answer, when it is one the app speaks; else its first.
+  internal static string MailLanguageOf(Principal person) {
+    var said = App.Setting<NotificationsSetup>().People.LanguageOf(person);
+    return App.Languages.Contains(said) ? said : App.Languages[0];
+  }
+
+  /// Remember the language the reader reads in now — what their next mail is written in. Their row is made the first time.
+  internal static void RememberLanguage() {
+    var me = Session.CurrentUser;
+    if (me == null) { return; }
+    var language = Session.Language;
+    var mine = NotificationPreferences.FirstOrDefault(p => p.Person == me);
+    if (mine == null) {
+      new NotificationPreferences { Person = me, Language = language };
+    } else if (mine.Language != language) {
+      mine.Language = language;
+    }
+  }
+}

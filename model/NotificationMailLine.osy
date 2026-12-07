@@ -1,0 +1,34 @@
+namespace Osysharp.Notifications;
+
+/// One line of a notification mail — said in the mail's language, as the mail renders.
+public class NotificationMailLine {
+  public string Sentence = "";
+  public string Title = "";
+  public string Link = "";
+  public DateTime At;
+
+  /// The name a notification mail is signed with.
+  internal static string AppName() {
+    var name = App.Setting<NotificationsSetup>().AppName;
+    return name == "" ? "your app" : name;
+  }
+
+  /// An app path as an address a mail can link to; "" stays "".
+  internal static string Address(string path) {
+    if (path == "") { return ""; }
+    if (path.StartsWith("http://") || path.StartsWith("https://")) { return path; }
+    return App.BaseUrl.TrimEnd('/') + (path.StartsWith("/") ? path : "/" + path);
+  }
+
+  /// What `items` say, in the language of the mail being rendered.
+  internal static List<NotificationMailLine> LinesOf(List<Notification> items) {
+    List<NotificationMailLine> lines = [];
+    foreach (var n in items) {
+      var about = n.About;
+      if (about == null) { continue; }
+      lines.Add(new NotificationMailLine { Sentence = n.Sentence(), Title = Records.Title(about),
+                                           Link = Address(Records.Link(about)), At = n.At });
+    }
+    return lines;
+  }
+}

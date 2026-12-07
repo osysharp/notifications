@@ -1,0 +1,49 @@
+namespace Osysharp.Notifications;
+
+using Osysharp.Ui;
+
+/// One notification in the list: who, what happened, on what, when — bold and marked while unread.
+[Composable]
+internal component NotificationRow(Notification n, NotificationLine? said, DateTime now, Action onPress) {
+  NotificationLine? own = null;
+  on mount {
+    // A row that arrived after the list opened says itself.
+    if (said == null) { try { own = MyNotifications.LineOf(n.Id); } catch (Exception ex) { } }
+  }
+  live var line = said ?? own;
+  live var fresh = n.ReadAt == null;
+  render {
+    if (line == null) {
+      Box(px: 4, py: 3) { SkeletonText(); }
+    } else if (line.Readable) {
+      Pressable(onClick: onPress, label: line.Title != "" ? line.Sentence + " " + line.Title : line.Sentence,
+                role: UiRole.ListItem, w: "100%", px: 4, py: 3, textAlign: TextAlign.Left, transition: Motion.Fast,
+                bg: fresh ? Colors.Primary.Subtle : Colors.Transparent) {
+        Row(gap: 3, align: Align.Start, minW: "0", w: "100%") {
+          if (line.By != "") {
+            Avatar(initials: Notification.Initials(line.By), size: Size.Sm);
+          } else {
+            // The same size as an avatar, so every row's words start on one line.
+            Row(w: Length.AvatarSm, h: Length.AvatarSm, rounded: Radius.Pill, bg: Colors.Muted, align: Align.Center,
+                justify: Justify.Center, shrink: 0, decorative: true) {
+              Icon(Icons.Bell, size: 14, color: Colors.TextMuted);
+            }
+          }
+          Stack(gap: "2px", grow: 1, minW: "0") {
+            Text(line.Sentence, fontSize: FontSize.Label, lineHeight: 1.4,
+                 fontWeight: fresh ? FontWeight.Semibold : FontWeight.Regular, color: Colors.OnSurface);
+            if (line.Title != "") {
+              Text(line.Title, fontSize: FontSize.Caption, color: Colors.TextSecondary, whiteSpace: WhiteSpace.Nowrap,
+                   overflow: Overflow.Hidden, textOverflow: TextOverflow.Ellipsis, minW: "0");
+            }
+            Text(n.Times > 1 ? TimeAgo(n.At, now) + " · " + n.Times + " times" : TimeAgo(n.At, now),
+                 fontSize: FontSize.Caption, color: Colors.TextMuted);
+          }
+          if (fresh) {
+            Box(w: "8px", h: "8px", mt: "6px", rounded: Radius.Pill, bg: Colors.Primary, shrink: 0, label: "Unread");
+          }
+        }
+      }
+    }
+  }
+}

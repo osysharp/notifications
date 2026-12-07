@@ -37,14 +37,14 @@ void the_bell_counts_what_is_unread_and_its_list_opens_where_it_happened() {
   // Opening one: it is read, the bell closes, and the draft is open.
   Ui.Click("Cy Holm mentioned you. “Autumn lookbook — copy for the cover”");
   Assert.Visible("Autumn lookbook — copy for the cover");
-  runas (Bo) { Assert.Equal(1, UnreadNotifications()); }
+  runas (Bo) { Assert.Equal(1, MyNotifications.UnreadCount()); }
 
   // Mark all read: the count goes, the list keeps them, and Unread says all is caught up.
   Ui.Click("Notifications, 1 new");
   Ui.Click("Mark all read");
   Assert.Hidden("Mark all read");
   Assert.Hidden("Unread · 1");
-  runas (Bo) { Assert.Equal(0, UnreadNotifications()); }
+  runas (Bo) { Assert.Equal(0, MyNotifications.UnreadCount()); }
   Assert.Visible("Cy Holm asked you to read a draft.", within: "Notification list");
   Ui.Click("Unread");
   Assert.Visible("You are all caught up");

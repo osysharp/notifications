@@ -1,0 +1,46 @@
+namespace Osysharp.Notifications;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+/// Telling people: `Notifier.Notify(person, e)` writes a notification of an event for one person, `Notifier.NotifyAll`
+/// for several, and `Notifier.Mention` the kit's own "mentioned you". Delivery happens after the commit.
+public static class Notifier {
+  /// Tell `to` that `e` happened — any event, the app's own or a kit's, about any record the app keeps (its first record
+  /// member): `Notifier.Notify(bo, new DraftReadAsked { Draft = draft }, by: Session.CurrentUser)`. From a page, a function, a
+  /// workflow body or an `[On]` handler that heard the event. Delivered after the caller's commit (never before, so
+  /// nobody is told about something that was rolled back), and only if `to` may read the record then. Said with the
+  /// event's own `Sentence()` when it is READ, in the reader's language. `by`: who did it — nobody is told what they did
+  /// themselves. `key`: what makes two the same thing — by default the record and the kind of event, so a second "at risk"
+  /// on one ticket moves the unread one to the top rather than adding another. `mention`: somebody NAMED them — what
+  /// "mail me mentions at once" means.
+  [Effects(Effect.Sends)]
+  public static void Notify(Principal to, Event e, Principal? by = null, string key = "", bool mention = false) {
+    Notification.TellAbout(to, e, by, mention, key);
+  }
+
+  /// Tell each of `people` that `e` happened — `Notifier.Notify` for every one of them, once each. Any list of the app's people
+  /// passes straight in (`List<Member>`, `Member[]`): an array parameter reads, so it accepts a list of a subtype.
+  [Effects(Effect.Sends)]
+  public static void NotifyAll(Principal[] people, Event e, Principal? by = null) {
+    List<Guid> told = [];
+    foreach (var p in people) {
+      if (told.Contains(p.Id)) { continue; }
+      told.Add(p.Id);
+      Notification.TellAbout(p, e, by, false, "");
+    }
+  }
+
+  /// `by` named `to` about `about` — a mention, which their preferences may mail at once, in the kit's own words
+  /// ("Ada mentioned you."). An app with an event of its own for it says `Notifier.Notify(to, new MentionedInNote { … },
+  /// by: …, mention: true)`.
+  [Effects(Effect.Sends)]
+  public static void Mention(Principal to, Entity about, Principal? by = null) {
+    if (by != null && by.Id == to.Id) { return; }
+    new Notification { Recipient = to, About = about, By = by, Mention = true, Key = about.Id.ToString() + ":mention",
+                       At = DateTime.UtcNow };
+  }
+
+  /// How somebody is named in a notification: their name, or their address when they have none.
+  public static string NameOf(Principal p) { return p.DisplayName != "" ? p.DisplayName : p.Email; }
+}

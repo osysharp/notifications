@@ -1,0 +1,120 @@
+namespace Osysharp.Notifications;
+
+using Osysharp.Identity;
+
+/// One notification told on one channel — written by the delivery, sent by `NotificationChannelDelivery`. Its recipient
+/// may see what became of it; nobody writes it but the kit.
+public entity NotificationSend {
+  /// What it tells — and it goes with it.
+  [Required] Notification Notification;
+  /// Who is told — the notification's recipient.
+  [Required] Principal Recipient;
+  /// The channel's `Key`.
+  [Required, MaxLength(40)] string Channel;
+  int Attempts;
+  DateTime? SentAt;
+  /// Why it was not sent, or the last try's refusal.
+  [MaxLength(300)] string? Problem;
+  NotificationSendState State;                      // no default — NotificationChannelDelivery owns it
+  security {
+    allow read when IsAuthenticated where Recipient == user;
+    deny create;
+    deny update;
+    deny delete;
+  }
+
+  /// The app's channel called `key`, or none.
+  internal static INotificationChannel? ChannelNamed(string key) {
+    return App.Setting<NotificationsSetup>().Channels.FirstOrDefault(c => c.Key == key);
+  }
+
+  /// One try of `s` — what becomes of it, written on it.
+  internal NotificationSendState SendOnChannel() {
+    var n = this.Notification;
+    var channel = ChannelNamed(this.Channel);
+    if (channel == null || !channel!.IsReady()) {
+      this.Problem = $"The app has no “{this.Channel}” channel ready.";
+      return NotificationSendState.NotSent;
+    }
+    if (!n.Visible || n.Lost || n.ReadAt != null) {
+      this.Problem = "It was read, or left the bell, before it was sent.";
+      return NotificationSendState.NotSent;
+    }
+    if (!n.Recipient.IsActive) {
+      this.Problem = "Their account is switched off.";
+      return NotificationSendState.NotSent;
+    }
+    // SECURITY-INVARIANT(notifications-only-about-what-the-recipient-may-read) — the channel half: asked at every try, of
+    // the record as stored, under the recipient's own rules. A send that waited for a push service while the recipient
+    // lost access is never made. Guarded by tests/push.test.osy
+    // `a_push_subscription_receives_an_immediate_notification_and_not_one_it_may_not_read`.
+    if (!Records.MayRead(n.Recipient, n.About)) {
+      this.Problem = "They may not read what it is about.";
+      return NotificationSendState.NotSent;
+    }
+    if (!channel!.Wants(n.Recipient, n)) {
+      this.Problem = "Their own settings do not send it this way.";
+      return NotificationSendState.NotSent;
+    }
+    if (!channel!.Reaches(n.Recipient)) {
+      this.Problem = "It no longer reaches them.";
+      return NotificationSendState.NotSent;
+    }
+    this.Attempts = this.Attempts + 1;
+    try {
+      channel!.Send(n.Recipient, n, "notification-send-" + this.Id.ToString());
+    } catch (Exception ex) {
+      this.Problem = Clipped(ex.Message, 300);
+      Log.Warning("Notification channel {Channel}: try {Attempt} refused — {Problem}", this.Channel, this.Attempts, this.Problem);
+      return this.Attempts >= App.Setting<NotificationsSetup>().ChannelAttempts ? NotificationSendState.Failed
+                                                                              : NotificationSendState.Retrying;
+    }
+    this.Problem = null;
+    this.SentAt = DateTime.UtcNow;
+    return NotificationSendState.Sent;
+  }
+
+  /// The wait after `attempts` refused tries: `ChannelRetryAfter`, doubling, never more than an hour.
+  internal static TimeSpan WaitAfter(int attempts) {
+    var longest = TimeSpan.FromHours(1);
+    var wait = App.Setting<NotificationsSetup>().ChannelRetryAfter;
+    for (var i = 1; i < attempts; i = i + 1) {
+      wait = wait + wait;
+      if (wait >= longest) { return longest; }
+    }
+    return wait;
+  }
+
+  /// `text`, cut to `max` characters.
+  internal static string Clipped(string text, int max) {
+    return text.Length > max ? text.Substring(0, max - 1) + "…" : text;
+  }
+}
+
+/// Sends each `NotificationSend` after the commit that wrote it, tries again with doubling waits, and gives up in the
+/// end.
+public workflow NotificationChannelDelivery {
+  Tracks    = NotificationSend.State;
+  Autostart = true;
+  Initial   = Queued;
+
+  state Queued {
+    Expire { Within = TimeSpan.Zero; Accrues = false; }
+    on Expire {
+      var decided = this.Item.SendOnChannel();
+      if (decided == NotificationSendState.Sent) { goto Sent; }
+      if (decided == NotificationSendState.NotSent) { goto NotSent; }
+      if (decided == NotificationSendState.Failed) { goto Failed; }
+      goto Retrying;
+    }
+  }
+
+  state Retrying {
+    Expire { Within = NotificationSend.WaitAfter(this.Item.Attempts); Accrues = false; }
+    on Expire { goto Queued; }
+  }
+
+  terminal success Sent { }
+  terminal cancel NotSent { }
+  terminal cancel Failed { }
+}
