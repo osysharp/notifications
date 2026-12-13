@@ -4,7 +4,7 @@
 app NotificationsKitTests {
   model "model/**/*.osy";
   tests "**/*.test.osy";
-  use Osysharp.Identity@0;
+  use Osysharp.Identity@1;
   // The push services a writer's browser may name — Chrome's and Firefox's. `Http.Post.Stub` stands in for both.
   use Osysharp.Notifications@2 { egress "fcm.googleapis.com"; egress "updates.push.services.mozilla.com"; }
   use Osysharp.Mail@1;
